@@ -446,6 +446,10 @@ How complex of preconditions would we like to be able to deduce? Generally, as
 we invest in deducing preconditions we may end up with fewer false positives, at
 the cost of higher complexity.
 
+Generally, any of the "relational" preconditions below would be considerably
+more difficult to deduce in the general case, and somewhat more difficult to
+generate arguments for.
+
 Note that pointers in `crucible-llvm` are represented by a (natural, bitvector)
 pair where the natural is the allocation ID, and the bitvector is its size.
 
@@ -508,7 +512,7 @@ pair where the natural is the allocation ID, and the bitvector is its size.
         heuristic.
 
             int get(int *x, size_t i) {
-              return x[i];
+              return x[i*2];
             }
 
         You could deduce that a function (probably) has this sort of precondition if
