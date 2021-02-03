@@ -35,7 +35,8 @@
     2.  [Design Notes](#org2bcfd55)
         1.  [High-Level Requirements](#orgb5c6098)
         2.  [Initial Design](#org0f3741d)
-        3.  [Open Questions](#orgdeeea56)
+        3.  [Design Questions](#orgcbf8918)
+            1.  [Precondition and Heuristic Complexity](#orgf6c2e20)
 
 
 
@@ -432,12 +433,141 @@ The tool will then execute the function on this input, and iteratively expand it
         -   Initializing global variables
 
 
-<a id="orgdeeea56"></a>
+<a id="orgcbf8918"></a>
 
-### Open Questions
+### Design Questions
 
--   How much of Crux can/should we reuse?
--   How can we retain maximal cross-language compatibility in both input
-    generation and error/counter-example reporting?
--   Will it be necessary and/or helpful to use annotations like UC-KLEE does (for
-    things like datastructure invariants)?
+
+<a id="orgf6c2e20"></a>
+
+#### Precondition and Heuristic Complexity
+
+How complex of preconditions would we like to be able to deduce? Generally, as
+we invest in deducing preconditions we may end up with fewer false positives, at
+the cost of higher complexity.
+
+Note that pointers in `crucible-llvm` are represented by a (natural, bitvector)
+pair where the natural is the allocation ID, and the bitvector is its size.
+
+1.  Nullness
+
+    This is possibly the simplest precondition, stating that a pointer should be
+    non-null. For example, we should deduce that the following function has a
+    precondition that `x` is not null.
+
+        int deref(int *x) {
+          return *x;
+        }
+
+    This precondition also expresses **depth** constraints. If you have a linked list
+
+        typedef struct node {
+            int val;
+            struct node *next;
+        } node_t;
+
+    You could express that it has length greater than three by saying that
+    `l->next, =l->next->next`, and `l->next->next->next` are all non-null.
+
+    You could deduce that a function (probably) has this sort of precondition if
+
+    -   execution failed with a null pointer dereference, and
+    -   the generated arguments contained a null pointer.
+
+2.  Minimal Allocation Size
+
+    If a function indexes a constant amount into an array, it likely has a
+    precondition that said array has at least that much space.
+
+    1.  Constant Minimal Allocation Size
+
+        In this example, we could likely deduce that the allocation pointed to by `x`
+        needs to have a size larger than `2` .
+
+            int get_const(int *x) {
+              return x[2];
+            }
+
+        You could deduce that a function (probably) has this sort of precondition if
+
+        -   execution failed with an out-of-bounds read or write,
+        -   the offset of the read or write is constant, and
+        -   the allocation being pointed to was allocated during argument generation.
+
+    2.  Relational Minimal Allocation Size
+
+        In some similar cases, we may be able to deduce that the allocation pointed to
+        by `x` needs to have a size larger than `i`:
+
+            int get(int *x, size_t i) {
+              return x[i];
+            }
+
+        If the index is involved in some kind of calculation, it would be more
+        difficult, if not impossible. This may limit the utility of this kind of
+        heuristic.
+
+            int get(int *x, size_t i) {
+              return x[i];
+            }
+
+        You could deduce that a function (probably) has this sort of precondition if
+
+        -   execution failed with an out-of-bounds read or write,
+        -   the allocation being pointed to was allocated during argument generation, and
+        -   the offset of the read or write was a bitvector that appears inside one of the
+            function's arguments.
+
+3.  Bound by Allocation Size
+
+    If a function indexes an array with an argument, it likely expects that the
+    argument is within bounds of that array.
+
+    1.  Bound by Constant Allocation Size
+
+        In this case, we could probably deduce fairly easily that `i` needs to be less
+        than `5`.
+
+            int glob[5];
+            int get(int i) {
+              return glob[i];
+            }
+
+        You could deduce that a function (probably) has this sort of precondition if:
+
+        -   execution failed with an out-of-bounds read or write,
+        -   the offset of the read or write was a bitvector that appears inside one of the
+            function's arguments,
+        -   the size of the allocation was concrete, and
+        -   the allocation was not allocated as part of argument generation.
+
+    2.  Relational Bound by Allocation Size
+
+        This is the converse case to [Relational Minimal Allocation Size](#orgfaab6bf).
+
+4.  Required Write
+
+    1.  To Arguments
+
+        This function requires not *only* that it's argument has the right size (as in [Constant Minimal Allocation Size](#orgff7c439)), but *also* that there was a previous write to `x[2]`.
+
+            int get_const(int *x) {
+              return x[2];
+            }
+
+        For contrast, the following function does *not* require such a write:
+
+            void write_const(int *x) {
+              x[2] = 0;
+            }
+
+        You could deduce that a function (probably) has this sort of precondition if:
+
+        -   execution failed with an uninitialized read, and
+        -   the allocation being pointed to was allocated during argument generation.
+
+    2.  To Globals
+
+        This case is analogous to the above, but for global variables. In this case, the
+        required write may just be initialization (Crucible doesn't always automatically
+        allocate and initialize all global variables).
