@@ -1,5 +1,3 @@
-# Analyzing C++ with Crucible-LLVM
-
 Here are some things to consider when using Crucible-LLVM to analyze C++ code:
 
 - Some parts of the C++ standard library (notably, `iostream`) use global
