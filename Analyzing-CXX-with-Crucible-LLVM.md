@@ -17,6 +17,7 @@ Here are some things to consider when using Crucible-LLVM to analyze C++ code:
   inclusion of `pthreads` material.
 - You will have to compile `libc++` (or another C++ standard library) to
   bitcode and link it with your application with `llvm-link` (or use Crux-LLVM,
-  which does this for you).
+  which does this for you). See also
+  [this issue](https://github.com/GaloisInc/crucible/issues/824).
 
 There are a few assorted tips about C++ [on the SAW wiki](https://github.com/GaloisInc/saw-script/wiki/CXX-and-SAW).
