@@ -10,8 +10,8 @@ Here are some things to consider when using Crucible-LLVM to analyze C++ code:
   behavior.
 - Virtual method dispatch won't work for objects with a non-concrete type
   (Crucible can't mux fuction pointers). See
-  https://github.com/GaloisInc/crucible/issues/10, as well as a prototype fix in
-  https://github.com/GaloisInc/crucible/pull/615.
+  [this issue](https://github.com/GaloisInc/crucible/issues/10), as well as a
+  prototype [here](https://github.com/GaloisInc/crucible/pull/615).
 - C++ exceptions [are not yet supported](https://github.com/GaloisInc/crucible/issues/296).
 - Compiling programs with `-fno-threadsafe-statics` avoids some unnecessary
   inclusion of `pthreads` material.
